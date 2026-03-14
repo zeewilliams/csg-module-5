@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Cyber Study Group — Module 5: Advanced Persistent Threat</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0a0e14;--bg2:#0f1520;--bg3:#141c2b;--bg4:#1a2235;
+  --accent:#00ff88;--accent2:#00c8ff;--accent3:#ff4d6d;--accent4:#ffaa00;
+  --text:#e2e8f0;--text2:#8899aa;--text3:#556678;
+  --border:#1e2d42;--border2:#243448;
+  --green:#00ff88;--red:#ff4d6d;--yellow:#ffaa00;--blue:#00c8ff;--purple:#a064ff;
+  --radius:8px;--radius-lg:12px;
+  --font:'Courier New',Courier,monospace;
+  --font-ui:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+}
+html,body{background:var(--bg);color:var(--text);font-family:var(--font-ui);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;top:0;left:0;width:100%;height:100%;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,136,0.015) 2px,rgba(0,255,136,0.015) 4px);pointer-events:none;z-index:999;}
+
+/* ── HEADER ── */
+.header{background:var(--bg2);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;position:sticky;top:0;z-index:100;}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-mark{width:34px;height:34px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#000;font-family:var(--font);}
+.logo-text{font-size:15px;font-weight:700;color:var(--text);}
+.logo-sub{font-size:11px;color:var(--purple);font-family:var(--font);letter-spacing:.08em;}
+.hud{display:flex;align-items:center;gap:16px;}
+.hud-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;font-family:var(--font);}
+.hud-val{font-size:18px;font-weight:700;font-family:var(--font);color:var(--accent);}
+.timer-display{font-family:var(--font);font-size:15px;font-weight:700;background:var(--bg3);border:1px solid var(--border2);padding:5px 14px;border-radius:var(--radius);color:var(--accent);}
+.timer-display.warn{color:var(--yellow);border-color:var(--yellow);}
+.timer-display.danger{color:var(--red);border-color:var(--red);animation:pulse 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.6;}}
+
+/* ── PROGRESS ── */
+.progress-wrap{background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;}
+.progress-label{font-size:11px;color:var(--text3);font-family:var(--font);letter-spacing:.06em;margin-bottom:8px;}
+.parts-track{display:flex;gap:6px;align-items:center;}
+.part-node{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;cursor:pointer;}
+.part-dot{width:32px;height:32px;border-radius:50%;border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;font-family:var(--font);color:var(--text3);background:var(--bg3);transition:all .2s;}
+.part-dot.done{background:var(--accent);border-color:var(--accent);color:#000;}
+.part-dot.active{border-color:var(--accent2);color:var(--accent2);box-shadow:0 0 12px rgba(0,200,255,.4);}
+.part-dot.locked{opacity:.4;cursor:not-allowed;}
+.part-line{flex:1;height:2px;background:var(--border2);border-radius:2px;}
+.part-line.done{background:var(--accent);}
+.part-name{font-size:10px;color:var(--text3);font-family:var(--font);text-align:center;}
+.part-name.active{color:var(--accent2);}.part-name.done{color:var(--accent);}
+
+/* ── LAYOUT ── */
+.main{max-width:980px;margin:0 auto;padding:28px 20px 80px;}
+.part-header{margin-bottom:24px;}
+.part-tag{display:inline-flex;align-items:center;font-size:11px;font-family:var(--font);letter-spacing:.08em;text-transform:uppercase;padding:4px 12px;border-radius:20px;margin-bottom:10px;}
+.tag-green{background:rgba(0,255,136,.12);color:var(--green);border:1px solid rgba(0,255,136,.25);}
+.tag-blue{background:rgba(0,200,255,.12);color:var(--blue);border:1px solid rgba(0,200,255,.25);}
+.tag-yellow{background:rgba(255,170,0,.12);color:var(--yellow);border:1px solid rgba(255,170,0,.25);}
+.tag-red{background:rgba(255,77,109,.12);color:var(--red);border:1px solid rgba(255,77,109,.25);}
+.tag-purple{background:rgba(160,100,255,.12);color:var(--purple);border:1px solid rgba(160,100,255,.25);}
+.part-title{font-size:22px;font-weight:700;color:var(--text);margin-bottom:6px;}
+.part-desc{font-size:14px;color:var(--text2);line-height:1.7;}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px;margin-bottom:16px;}
+.card-title{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;font-family:var(--font);margin-bottom:12px;}
+
+/* ── KILL CHAIN MATRIX ── */
+.kc-matrix{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:18px;}
+.kc-stage{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:10px 8px;text-align:center;cursor:pointer;transition:all .15s;position:relative;}
+.kc-stage:hover{border-color:var(--accent2);}
+.kc-stage.kc-active{border-color:var(--accent2);background:rgba(0,200,255,.08);}
+.kc-stage.kc-confirmed{border-color:var(--green);background:rgba(0,255,136,.07);}
+.kc-stage.kc-selected{border-color:var(--purple);background:rgba(160,100,255,.1);box-shadow:0 0 0 2px var(--purple);}
+.kc-num{font-size:10px;color:var(--text3);font-family:var(--font);margin-bottom:4px;}
+.kc-icon{font-size:20px;margin-bottom:4px;}
+.kc-label{font-size:10px;color:var(--text);font-family:var(--font);letter-spacing:.03em;line-height:1.3;}
+.kc-badge{position:absolute;top:-5px;right:-5px;width:16px;height:16px;border-radius:50%;font-size:9px;display:flex;align-items:center;justify-content:center;font-weight:700;}
+.kc-badge-green{background:var(--green);color:#000;}
+.kc-badge-red{background:var(--red);color:#fff;}
+
+/* ── ALERT FEED ── */
+.alert-feed{background:#060a0f;border:1px solid var(--border2);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:14px;}
+.af-bar{background:#0d1117;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);}
+.af-dots{display:flex;gap:5px;}
+.afd{width:10px;height:10px;border-radius:50%;}
+.afd-r{background:#ff5f57;}.afd-y{background:#febc2e;}.afd-g{background:#28c840;}
+.af-title{font-size:11px;color:#556678;font-family:var(--font);}
+.af-body{padding:8px 12px;max-height:300px;overflow-y:auto;font-size:12px;font-family:var(--font);}
+.af-body::-webkit-scrollbar{width:4px;}
+.af-body::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+.alert-row{display:flex;gap:10px;padding:5px 6px;border-radius:4px;cursor:pointer;transition:background .1s;border-left:2px solid transparent;margin-bottom:2px;align-items:flex-start;}
+.alert-row:hover{background:rgba(255,255,255,.04);}
+.alert-row.sel-alert{background:rgba(0,200,255,.08);border-left-color:var(--accent2);}
+.ar-date{color:var(--text3);width:56px;flex-shrink:0;font-size:11px;}
+.ar-sev{width:48px;flex-shrink:0;font-size:10px;font-weight:700;text-align:center;padding:1px 4px;border-radius:3px;}
+.sev-low{background:rgba(0,255,136,.15);color:var(--green);}
+.sev-med{background:rgba(255,170,0,.15);color:var(--yellow);}
+.sev-high{background:rgba(255,77,109,.15);color:var(--red);}
+.sev-crit{background:rgba(255,77,109,.35);color:#ff9999;font-weight:900;}
+.ar-src{width:130px;flex-shrink:0;color:var(--text3);}
+.ar-msg{flex:1;color:var(--text2);}
+.ar-msg.bad{color:#ff7b72;}.ar-msg.warn{color:#e3b341;}.ar-msg.ok{color:#8899aa;}
+.ar-stage{font-size:10px;padding:1px 7px;border-radius:10px;flex-shrink:0;}
+.stage-recon{background:rgba(160,100,255,.15);color:var(--purple);}
+.stage-init{background:rgba(255,170,0,.15);color:var(--yellow);}
+.stage-exec{background:rgba(255,77,109,.15);color:var(--red);}
+.stage-persist{background:rgba(255,77,109,.25);color:#ff9999;}
+.stage-lat{background:rgba(0,200,255,.15);color:var(--blue);}
+.stage-collect{background:rgba(0,255,136,.15);color:var(--green);}
+.stage-exfil{background:rgba(255,77,109,.4);color:#ffaaaa;font-weight:700;}
+.stage-c2{background:rgba(160,100,255,.25);color:#c084fc;}
+.alert-inspector{font-size:12px;font-family:var(--font);padding:10px 14px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);margin-bottom:14px;color:var(--text3);min-height:40px;line-height:1.7;}
+
+/* ── TIMELINE ── */
+.timeline{position:relative;padding-left:24px;margin-bottom:18px;}
+.timeline::before{content:'';position:absolute;left:5px;top:8px;bottom:8px;width:2px;background:var(--border2);}
+.tl-event{position:relative;margin-bottom:16px;cursor:pointer;}
+.tl-event::before{content:'';position:absolute;left:-21px;top:6px;width:12px;height:12px;border-radius:50%;border:2px solid var(--border2);background:var(--bg3);}
+.tl-event.tl-bad::before{border-color:var(--red);background:rgba(255,77,109,.3);}
+.tl-event.tl-warn::before{border-color:var(--yellow);background:rgba(255,170,0,.2);}
+.tl-event.tl-info::before{border-color:var(--green);background:rgba(0,255,136,.15);}
+.tl-event.tl-c2::before{border-color:var(--purple);background:rgba(160,100,255,.2);}
+.tl-event.sel-tl{background:rgba(0,200,255,.05);border-radius:var(--radius);padding:4px 8px;margin-left:-8px;}
+.tl-header{display:flex;align-items:center;gap:8px;margin-bottom:3px;}
+.tl-date{font-size:11px;color:var(--text3);font-family:var(--font);}
+.tl-title{font-size:13px;font-weight:600;color:var(--text);}
+.tl-body{font-size:12px;color:var(--text2);line-height:1.6;font-family:var(--font);}
+
+/* ── NETWORK TOPOLOGY ── */
+.topo{background:#060a0f;border:1px solid var(--border2);border-radius:var(--radius-lg);padding:20px;margin-bottom:14px;}
+.topo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.topo-node{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);padding:12px;text-align:center;cursor:pointer;transition:all .15s;}
+.topo-node:hover{border-color:var(--accent2);}
+.topo-node.tn-pwned{border-color:var(--red);background:rgba(255,77,109,.07);}
+.topo-node.tn-accessed{border-color:var(--yellow);background:rgba(255,170,0,.06);}
+.topo-node.tn-staged{border-color:var(--purple);background:rgba(160,100,255,.07);}
+.topo-node.tn-clean{border-color:var(--border2);}
+.topo-node.tn-sel{box-shadow:0 0 0 2px var(--accent2);}
+.tn-icon{font-size:22px;margin-bottom:5px;}
+.tn-name{font-size:12px;font-weight:700;color:var(--text);font-family:var(--font);}
+.tn-ip{font-size:10px;color:var(--text3);font-family:var(--font);margin-top:2px;}
+.tn-badge{font-size:10px;padding:2px 7px;border-radius:10px;margin-top:5px;display:inline-block;}
+.tb-pwned{background:rgba(255,77,109,.2);color:var(--red);}
+.tb-access{background:rgba(255,170,0,.2);color:var(--yellow);}
+.tb-staged{background:rgba(160,100,255,.2);color:var(--purple);}
+.tb-clean{background:rgba(0,255,136,.12);color:var(--green);}
+.topo-detail{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px;font-size:13px;line-height:1.7;}
+
+/* ── THREAT ACTOR CARDS ── */
+.actor-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;}
+.actor-card{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:16px;cursor:pointer;transition:all .15s;}
+.actor-card:hover{border-color:var(--accent2);}
+.actor-card.selected{border-color:var(--accent2);background:rgba(0,200,255,.07);}
+.actor-card.correct{border-color:var(--green);background:rgba(0,255,136,.07);}
+.actor-card.wrong{border-color:var(--red);background:rgba(255,77,109,.07);}
+.ac-header{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.ac-icon{font-size:24px;}
+.ac-name{font-size:14px;font-weight:700;color:var(--text);}
+.ac-origin{font-size:11px;color:var(--text3);font-family:var(--font);}
+.ac-body{font-size:12px;color:var(--text2);line-height:1.65;}
+.ac-ttp{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;}
+.ttp-tag{font-size:10px;padding:2px 8px;border-radius:10px;background:var(--bg2);border:1px solid var(--border2);color:var(--text3);font-family:var(--font);}
+.ttp-match{background:rgba(0,255,136,.1);border-color:rgba(0,255,136,.3);color:var(--green);}
+
+/* ── OPTIONS / CHECKLIST ── */
+.options{display:flex;flex-direction:column;gap:8px;margin-bottom:18px;}
+.opt{display:flex;align-items:flex-start;gap:12px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:12px 16px;cursor:pointer;transition:all .15s;}
+.opt:hover{border-color:var(--accent2);background:var(--bg4);}
+.opt.selected{border-color:var(--accent2);background:rgba(0,200,255,.07);}
+.opt.correct{border-color:var(--green);background:rgba(0,255,136,.07);}
+.opt.wrong{border-color:var(--red);background:rgba(255,77,109,.07);}
+.opt-key{width:26px;height:26px;border-radius:6px;border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;font-family:var(--font);color:var(--text3);flex-shrink:0;}
+.opt.selected .opt-key{border-color:var(--accent2);color:var(--accent2);}
+.opt.correct .opt-key{border-color:var(--green);color:var(--green);}
+.opt.wrong .opt-key{border-color:var(--red);color:var(--red);}
+.opt-text{font-size:13px;color:var(--text);line-height:1.55;padding-top:3px;}
+.checklist{display:flex;flex-direction:column;gap:8px;margin-bottom:18px;}
+.check-item{display:flex;align-items:flex-start;gap:12px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:12px 16px;cursor:pointer;transition:all .15s;}
+.check-item:hover{border-color:var(--accent2);}
+.check-item.checked{border-color:var(--green);background:rgba(0,255,136,.06);}
+.check-item.wrong-check{border-color:var(--red);background:rgba(255,77,109,.06);}
+.check-box{width:20px;height:20px;border-radius:4px;border:1px solid var(--border2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;transition:all .15s;margin-top:1px;}
+.check-item.checked .check-box{background:var(--green);border-color:var(--green);color:#000;}
+.check-item.wrong-check .check-box{background:var(--red);border-color:var(--red);color:#fff;}
+.check-text{font-size:13px;color:var(--text);line-height:1.55;}
+
+/* ── EXFIL EVIDENCE ── */
+.exfil-table{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--font);margin-bottom:18px;}
+.exfil-table th{text-align:left;padding:7px 10px;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--border2);}
+.exfil-table td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.exfil-table tr:last-child td{border-bottom:none;}
+.exfil-table tr.bad-row td{color:#ff7b72;}
+.exfil-table tr.warn-row td{color:#e3b341;}
+.exfil-table tr.ok-row td{color:var(--text3);}
+
+/* ── IR REPORT ── */
+.ir-textarea{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:14px;font-size:13px;font-family:var(--font);color:var(--text);line-height:1.7;resize:vertical;min-height:260px;outline:none;transition:border-color .15s;}
+.ir-textarea:focus{border-color:var(--accent2);}
+.ir-template{font-size:12px;color:var(--text3);font-family:var(--font);background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:12px;line-height:2.1;}
+.score-breakdown{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:16px;}
+.sb-item{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:10px;text-align:center;}
+.sb-pts{font-size:20px;font-weight:700;font-family:var(--font);color:var(--accent2);}
+.sb-label{font-size:10px;color:var(--text3);font-family:var(--font);text-transform:uppercase;letter-spacing:.05em;margin-top:3px;}
+
+/* ── BUTTONS ── */
+.btn{font-size:13px;font-family:var(--font-ui);font-weight:600;padding:9px 20px;border-radius:var(--radius);cursor:pointer;border:1px solid var(--border2);background:var(--bg3);color:var(--text);transition:all .12s;}
+.btn:hover{background:var(--bg4);}.btn:active{transform:scale(.97);}
+.btn-accent{background:var(--accent);color:#000;border-color:var(--accent);}
+.btn-accent:hover{background:#00e87a;}
+.btn-blue{background:var(--accent2);color:#000;border-color:var(--accent2);}
+.btn-purple{background:var(--purple);color:#fff;border-color:var(--purple);}
+.btn-ghost{background:transparent;color:var(--text2);border-color:var(--border);}
+.btn-ghost:hover{color:var(--text);}
+.action-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px;}
+.sel-info{font-size:12px;color:var(--text3);font-family:var(--font);font-style:italic;}
+.result{border-radius:var(--radius-lg);padding:16px 20px;margin-top:16px;line-height:1.7;}
+.result-ok{background:rgba(0,255,136,.07);border:1px solid rgba(0,255,136,.3);}
+.result-fail{background:rgba(255,77,109,.07);border:1px solid rgba(255,77,109,.3);}
+.result-title{font-size:16px;font-weight:700;margin-bottom:6px;}
+.result-ok .result-title{color:var(--green);}
+.result-fail .result-title{color:var(--red);}
+.result-body{font-size:13px;color:var(--text2);line-height:1.75;}
+.result-body strong{color:var(--text);}
+.hint-box{background:rgba(255,170,0,.07);border-left:3px solid var(--yellow);border-radius:0 var(--radius) var(--radius) 0;padding:10px 16px;font-size:13px;color:#ffcc55;margin-top:12px;line-height:1.65;}
+.next-banner{display:none;background:linear-gradient(135deg,rgba(0,255,136,.08),rgba(0,200,255,.08));border:1px solid rgba(0,255,136,.25);border-radius:var(--radius-lg);padding:16px 20px;margin-top:16px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.next-banner.show{display:flex;}
+.next-text{font-size:14px;color:var(--text);font-weight:500;}
+.next-sub{font-size:12px;color:var(--text3);margin-top:2px;}
+
+/* ── COMPLETE ── */
+.complete-screen{display:none;padding:0 0 80px;}
+.complete-screen.show{display:block;}
+.complete-hero{background:linear-gradient(135deg,rgba(0,255,136,.06),rgba(160,100,255,.06));border:1px solid rgba(0,255,136,.2);border-radius:var(--radius-lg);padding:40px 32px;text-align:center;margin-bottom:24px;position:relative;overflow:hidden;}
+.complete-hero::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(45deg,transparent,transparent 20px,rgba(0,255,136,.02) 20px,rgba(0,255,136,.02) 21px);}
+.complete-icon{font-size:72px;margin-bottom:16px;position:relative;}
+.complete-title{font-size:30px;font-weight:700;color:var(--accent);font-family:var(--font);margin-bottom:6px;letter-spacing:.04em;position:relative;}
+.complete-series{font-size:14px;color:var(--purple);font-family:var(--font);letter-spacing:.12em;text-transform:uppercase;margin-bottom:16px;position:relative;}
+.complete-sub{font-size:15px;color:var(--text2);line-height:1.8;max-width:600px;margin:0 auto;position:relative;}
+.score-hero{font-size:64px;font-weight:700;font-family:var(--font);color:var(--accent2);line-height:1;position:relative;}
+.score-max{font-size:15px;color:var(--text3);font-family:var(--font);margin-bottom:6px;position:relative;}
+.series-complete-badge{background:linear-gradient(135deg,rgba(160,100,255,.2),rgba(0,200,255,.2));border:1px solid rgba(160,100,255,.4);border-radius:var(--radius-lg);padding:8px 20px;display:inline-block;font-size:12px;color:var(--purple);font-family:var(--font);letter-spacing:.1em;text-transform:uppercase;margin-top:10px;position:relative;}
+.badges-section{margin-bottom:24px;}
+.badges-title{font-size:11px;color:var(--text3);font-family:var(--font);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;}
+.badges-row{display:flex;gap:10px;flex-wrap:wrap;}
+.earn-badge{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:14px 18px;text-align:center;min-width:110px;flex:1;}
+.earn-icon{font-size:26px;margin-bottom:5px;}
+.earn-label{font-size:10px;color:var(--text3);font-family:var(--font);text-transform:uppercase;letter-spacing:.06em;}
+.earn-name{font-size:12px;color:var(--text);font-weight:600;margin-top:2px;}
+.earn-badge.gold{border-color:rgba(255,170,0,.4);background:rgba(255,170,0,.05);}
+.series-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;}
+.stat-card{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:16px;text-align:center;}
+.stat-val{font-size:28px;font-weight:700;font-family:var(--font);color:var(--accent);}
+.stat-label{font-size:11px;color:var(--text3);font-family:var(--font);text-transform:uppercase;letter-spacing:.06em;margin-top:4px;}
+.tab-content{display:none;}.tab-content.active{display:block;}
+@media(max-width:640px){.kc-matrix{grid-template-columns:repeat(4,1fr);}.actor-grid{grid-template-columns:1fr;}.topo-grid{grid-template-columns:repeat(2,1fr);}.series-stats{grid-template-columns:repeat(2,1fr);}.header{padding:10px 14px;}.main{padding:18px 12px 60px;}.part-name{display:none;}.score-breakdown{grid-template-columns:repeat(3,1fr);}}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">
+    <div class="logo-mark">CSG</div>
+    <div><div class="logo-text">Cyber Study Group</div><div class="logo-sub">// MODULE 5 — ADVANCED PERSISTENT THREAT &nbsp;·&nbsp; SERIES FINALE</div></div>
+  </div>
+  <div class="hud">
+    <div><div class="hud-label">Score</div><div class="hud-val" id="score">0</div></div>
+    <div><div class="hud-label">Part</div><div class="hud-val" id="part-hud">1/5</div></div>
+    <div class="timer-display" id="timer">05:00</div>
+  </div>
+</header>
+
+<div class="progress-wrap">
+  <div class="progress-label">// MODULE 5 PROGRESS &nbsp;·&nbsp; SERIES FINALE</div>
+  <div class="parts-track">
+    <div class="part-node" onclick="tryNav(1)"><div class="part-dot active" id="dot-1">1</div><div class="part-name active" id="pname-1">Kill Chain</div></div>
+    <div class="part-line" id="line-1"></div>
+    <div class="part-node" onclick="tryNav(2)"><div class="part-dot locked" id="dot-2">2</div><div class="part-name" id="pname-2">C2 & Persist</div></div>
+    <div class="part-line" id="line-2"></div>
+    <div class="part-node" onclick="tryNav(3)"><div class="part-dot locked" id="dot-3">3</div><div class="part-name" id="pname-3">Exfiltration</div></div>
+    <div class="part-line" id="line-3"></div>
+    <div class="part-node" onclick="tryNav(4)"><div class="part-dot locked" id="dot-4">4</div><div class="part-name" id="pname-4">Attribution</div></div>
+    <div class="part-line" id="line-4"></div>
+    <div class="part-node" onclick="tryNav(5)"><div class="part-dot locked" id="dot-5">5</div><div class="part-name" id="pname-5">Intel Report</div></div>
+  </div>
+</div>
+
+<main class="main">
+
+  <!-- ══ PART 1 — KILL CHAIN ══ -->
+  <div id="part-1" class="tab-content active">
+    <div class="part-header">
+      <span class="part-tag tag-green">Part 1 of 5 &nbsp;·&nbsp; 🟢 Beginner &nbsp;·&nbsp; ⭐ Series Finale</span>
+      <div class="part-title">Map the Kill Chain</div>
+      <div class="part-desc">Your SIEM has surfaced 14 days of suppressed alerts from across the CORP-NET environment. An advanced attacker has been inside your network since <strong>March 1</strong>. Review the alert feed, click each alert to inspect it, then map each event to the correct kill chain stage.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">// Unified Kill Chain — click each stage to learn more</div>
+      <div class="kc-matrix" id="kc-matrix"></div>
+    </div>
+    <div class="alert-feed">
+      <div class="af-bar">
+        <div class="af-dots"><div class="afd afd-r"></div><div class="afd afd-y"></div><div class="afd afd-g"></div></div>
+        <span class="af-title">SIEM Alert Feed — CORP-NET — March 1–14, 2026 — 14 days of activity</span>
+        <span class="part-tag tag-red" style="font-size:10px;padding:2px 8px;">14 alerts</span>
+      </div>
+      <div class="af-body" id="p1-alerts"></div>
+    </div>
+    <div class="alert-inspector" id="p1-inspector">Click an alert to inspect it and identify its kill chain stage.</div>
+    <div class="card">
+      <div class="card-title">// Q1 — What was the attacker's initial access method?</div>
+      <div class="options" id="p1-q1"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">// Q2 — How long was the attacker present before detection?</div>
+      <div class="options" id="p1-q2"></div>
+      <div class="action-row">
+        <button class="btn btn-accent" onclick="p1Submit()">Submit Kill Chain Analysis</button>
+        <button class="btn btn-ghost" onclick="showHint(1)">Hint (−25 pts)</button>
+        <span class="sel-info" id="p1-sel">Answer both questions.</span>
+      </div>
+      <div id="p1-hint"></div><div id="p1-result"></div>
+      <div class="next-banner" id="p1-next">
+        <div><div class="next-text">Kill chain mapped.</div><div class="next-sub">Part 2 unlocked: Analyze C2 beaconing and persistence mechanisms.</div></div>
+        <button class="btn btn-blue" onclick="goTo(2)">Continue to Part 2 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PART 2 — C2 & PERSISTENCE ══ -->
+  <div id="part-2" class="tab-content">
+    <div class="part-header">
+      <span class="part-tag tag-blue">Part 2 of 5 &nbsp;·&nbsp; 🟡 Easy</span>
+      <div class="part-title">Analyze C2 Beaconing &amp; Persistence</div>
+      <div class="part-desc">The attacker established multiple persistence mechanisms and maintained a covert C2 channel for 14 days without triggering alerts. Click each node on the network topology to see what was found, then answer the questions below.</div>
+    </div>
+    <div class="topo">
+      <div style="font-size:11px;color:var(--text3);font-family:var(--font);margin-bottom:12px;letter-spacing:.06em;">// CORP-NET COMPROMISE MAP — click nodes to inspect</div>
+      <div class="topo-grid" id="p2-topo"></div>
+    </div>
+    <div class="topo-detail" id="p2-topo-detail" style="display:none;"></div>
+    <div class="card">
+      <div class="card-title">// Q1 — What technique did the attacker use to keep C2 traffic hidden for 14 days?</div>
+      <div class="options" id="p2-q1"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">// Q2 — Select ALL persistence mechanisms the attacker established</div>
+      <div class="checklist" id="p2-q2"></div>
+      <div class="action-row">
+        <button class="btn btn-accent" onclick="p2Submit()">Submit C2 Analysis</button>
+        <button class="btn btn-ghost" onclick="showHint(2)">Hint (−25 pts)</button>
+        <span class="sel-info" id="p2-sel">Answer both questions.</span>
+      </div>
+      <div id="p2-hint"></div><div id="p2-result"></div>
+      <div class="next-banner" id="p2-next">
+        <div><div class="next-text">C2 infrastructure mapped.</div><div class="next-sub">Part 3 unlocked: Trace the data staged and exfiltrated.</div></div>
+        <button class="btn btn-blue" onclick="goTo(3)">Continue to Part 3 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PART 3 — EXFILTRATION ══ -->
+  <div id="part-3" class="tab-content">
+    <div class="part-header">
+      <span class="part-tag tag-yellow">Part 3 of 5 &nbsp;·&nbsp; 🟠 Intermediate</span>
+      <div class="part-title">Identify Data Staged &amp; Exfiltrated</div>
+      <div class="part-desc">Before exfiltrating, the attacker spent 5 days staging data. Review the network traffic and file access logs from March 9–13. Determine what was taken, how much, and via which channel — this is what you'll report to leadership and legal.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">// Outbound traffic anomalies — March 9–13</div>
+      <table class="exfil-table">
+        <thead><tr><th>Date</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Volume</th><th>Note</th></tr></thead>
+        <tbody id="p3-traffic"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">// Staged file access log — FINANCE-SERVER / HR-SERVER</div>
+      <table class="exfil-table">
+        <thead><tr><th>Date/Time</th><th>Actor</th><th>File Accessed</th><th>Action</th><th>Flag</th></tr></thead>
+        <tbody id="p3-files"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">// Q1 — What was the primary exfiltration channel?</div>
+      <div class="options" id="p3-q1"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">// Q2 — What categories of data were confirmed exfiltrated?</div>
+      <div class="checklist" id="p3-q2"></div>
+      <div class="action-row">
+        <button class="btn btn-accent" onclick="p3Submit()">Submit Exfiltration Analysis</button>
+        <button class="btn btn-ghost" onclick="showHint(3)">Hint (−25 pts)</button>
+        <span class="sel-info" id="p3-sel">Answer both questions.</span>
+      </div>
+      <div id="p3-hint"></div><div id="p3-result"></div>
+      <div class="next-banner" id="p3-next">
+        <div><div class="next-text">Exfiltration scope confirmed.</div><div class="next-sub">Part 4 unlocked: Attribute the TTPs to a threat actor.</div></div>
+        <button class="btn btn-blue" onclick="goTo(4)">Continue to Part 4 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PART 4 — ATTRIBUTION ══ -->
+  <div id="part-4" class="tab-content">
+    <div class="part-header">
+      <span class="part-tag tag-red">Part 4 of 5 &nbsp;·&nbsp; 🔴 Hard</span>
+      <div class="part-title">Attribute the Threat Actor</div>
+      <div class="part-desc">Using the full TTP profile from Parts 1–3, match this attack to the correct threat actor. Attribution is never 100% certain — you're looking for the best match based on tools, techniques, targets, and infrastructure patterns.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">// TTP summary from this incident</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;" id="p4-ttps"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">// Match the threat actor profile — select the best attribution</div>
+      <div class="actor-grid" id="p4-actors"></div>
+      <div class="action-row" style="margin-top:8px;">
+        <button class="btn btn-accent" onclick="p4Submit()">Submit Attribution</button>
+        <button class="btn btn-ghost" onclick="showHint(4)">Hint (−25 pts)</button>
+        <span class="sel-info" id="p4-sel">No selection.</span>
+      </div>
+      <div id="p4-hint"></div><div id="p4-result"></div>
+      <div class="next-banner" id="p4-next">
+        <div><div class="next-text">Threat actor attributed.</div><div class="next-sub">Final part: Write the full APT threat intelligence report.</div></div>
+        <button class="btn btn-blue" onclick="goTo(5)">Continue to Part 5 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PART 5 — INTEL REPORT ══ -->
+  <div id="part-5" class="tab-content">
+    <div class="part-header">
+      <span class="part-tag tag-purple">Part 5 of 5 &nbsp;·&nbsp; 🔴 Advanced &nbsp;·&nbsp; ⭐ Series Finale</span>
+      <div class="part-title">Write the APT Threat Intelligence Report</div>
+      <div class="part-desc">This is the finale. Write a complete APT threat intelligence report covering the full kill chain — from initial access on March 1 through data exfiltration on March 13. This report goes to your CISO, legal team, and threat intel sharing partners. Make it count.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">// Score breakdown — each section worth points</div>
+      <div class="score-breakdown">
+        <div class="sb-item"><div class="sb-pts">40</div><div class="sb-label">Actor</div></div>
+        <div class="sb-item"><div class="sb-pts">40</div><div class="sb-label">Kill Chain</div></div>
+        <div class="sb-item"><div class="sb-pts">40</div><div class="sb-label">IOCs</div></div>
+        <div class="sb-item"><div class="sb-pts">40</div><div class="sb-label">Exfil Data</div></div>
+        <div class="sb-item"><div class="sb-pts">40</div><div class="sb-label">Remediation</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">// APT Threat Intelligence Report — CORP-NET — March 1–14, 2026</div>
+      <div class="ir-template">
+        <div style="color:var(--text3);margin-bottom:10px;font-size:11px;">Complete all sections — each is evaluated independently for accuracy and detail.</div>
+        <div style="margin-bottom:4px;"><span style="color:var(--purple);">THREAT ACTOR:</span> <span style="color:var(--text3);">[name / group / confidence level]</span></div>
+        <div style="margin-bottom:4px;"><span style="color:var(--purple);">INITIAL ACCESS:</span> <span style="color:var(--text3);">[vector + date + target user]</span></div>
+        <div style="margin-bottom:4px;"><span style="color:var(--purple);">KILL CHAIN:</span> <span style="color:var(--text3);">[all stages observed: recon → initial access → execution → persistence → lateral movement → collection → exfil]</span></div>
+        <div style="margin-bottom:4px;"><span style="color:var(--purple);">C2 INFRASTRUCTURE:</span> <span style="color:var(--text3);">[IP, domain, protocol, beaconing method]</span></div>
+        <div style="margin-bottom:4px;"><span style="color:var(--purple);">IOCs:</span> <span style="color:var(--text3);">[malware hash, C2 IP/domain, persistence keys, file extensions]</span></div>
+        <div style="margin-bottom:4px;"><span style="color:var(--purple);">DATA EXFILTRATED:</span> <span style="color:var(--text3);">[categories, volume, destination]</span></div>
+        <div style="margin-bottom:4px;"><span style="color:var(--purple);">DWELL TIME:</span> <span style="color:var(--text3);">[days from initial access to detection]</span></div>
+        <div style="margin-bottom:4px;"><span style="color:var(--purple);">CONTAINMENT:</span> <span style="color:var(--text3);">[immediate response steps]</span></div>
+        <div><span style="color:var(--purple);">HARDENING:</span> <span style="color:var(--text3);">[long-term defensive improvements]</span></div>
+      </div>
+      <textarea class="ir-textarea" id="p5-report" placeholder="THREAT ACTOR: ...&#10;INITIAL ACCESS: ...&#10;KILL CHAIN: ...&#10;C2 INFRASTRUCTURE: ...&#10;IOCs: ...&#10;DATA EXFILTRATED: ...&#10;DWELL TIME: ...&#10;CONTAINMENT: ...&#10;HARDENING: ..."></textarea>
+      <div style="margin-top:10px;font-size:12px;color:var(--text3);font-family:var(--font);">All 9 sections required. Each scored independently — partial credit awarded per section completed accurately.</div>
+      <div class="action-row" style="margin-top:14px;">
+        <button class="btn btn-purple" onclick="p5Submit()">Submit Final Intelligence Report</button>
+        <button class="btn btn-ghost" onclick="showHint(5)">Hint (−25 pts)</button>
+      </div>
+      <div id="p5-hint"></div><div id="p5-result"></div>
+      <div class="next-banner" id="p5-next">
+        <div><div class="next-text">🎖 Series complete. All 5 modules finished.</div><div class="next-sub">View your final score, badges, and series stats.</div></div>
+        <button class="btn btn-accent" onclick="showComplete()">View Final Results →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ COMPLETE ══ -->
+  <div class="complete-screen" id="complete-screen">
+    <div class="complete-hero">
+      <div class="complete-icon">🏆</div>
+      <div class="complete-title">// SERIES COMPLETE</div>
+      <div class="complete-series">Cyber Study Group &nbsp;·&nbsp; CTF Lab Series &nbsp;·&nbsp; Modules 1–5</div>
+      <div class="complete-sub">You've completed all 5 modules of the CSG CTF Lab Series — from phishing and wireless threats to ransomware and a full APT kill chain. Your skills are logged to your Cyber Study Group profile.</div>
+      <div style="margin-top:24px;">
+        <div class="score-hero" id="final-score">0</div>
+        <div class="score-max">Module 5 score &nbsp;·&nbsp; out of 600 points</div>
+        <div class="series-complete-badge">// APT ANALYST CERTIFIED</div>
+      </div>
+    </div>
+    <div class="badges-section">
+      <div class="badges-title">// Badges earned this module</div>
+      <div class="badges-row" id="badges-row"></div>
+    </div>
+    <div class="series-stats">
+      <div class="stat-card"><div class="stat-val">5</div><div class="stat-label">Modules Complete</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-score">0</div><div class="stat-label">Final Score</div></div>
+      <div class="stat-card"><div class="stat-val">14</div><div class="stat-label">Days of APT Dwell</div></div>
+      <div class="stat-card"><div class="stat-val">25+</div><div class="stat-label">TTPs Identified</div></div>
+    </div>
+    <div style="text-align:center;margin-top:8px;">
+      <button class="btn btn-accent" onclick="location.reload()" style="margin-right:10px;">Retry Module 5</button>
+      <button class="btn btn-ghost" onclick="window.scrollTo(0,0)">Back to Top</button>
+    </div>
+  </div>
+
+</main>
+
+<script>
+let currentPart=1,totalScore=0,timerVal=300,timerInt=null;
+let hintUsed={1:false,2:false,3:false,4:false,5:false};
+let partDone={1:false,2:false,3:false,4:false,5:false};
+let p1Q1=null,p1Q2=null,p2Q1=null,p3Q1=null,p4Choice=null;
+let p2Q2Checked=new Set(),p3Q2Checked=new Set();
+
+/* ══ KILL CHAIN STAGES ══ */
+const KC_STAGES=[
+  {n:1,icon:'🔍',label:'Recon',desc:'Passive/active reconnaissance — OSINT, port scanning, employee enumeration'},
+  {n:2,icon:'📧',label:'Initial Access',desc:'Spear phishing, malicious attachment, or exploiting public-facing app'},
+  {n:3,icon:'⚡',label:'Execution',desc:'Malicious code runs — macro, script, binary execution on victim host'},
+  {n:4,icon:'🔩',label:'Persistence',desc:'Registry run keys, scheduled tasks, service installs, DLL hijacking'},
+  {n:5,icon:'🔑',label:'Priv Esc',desc:'UAC bypass, token impersonation, exploit local vulnerability'},
+  {n:6,icon:'👻',label:'Defense Evasion',desc:'Log clearing, AV disabling, timestomping, living-off-the-land'},
+  {n:7,icon:'🔐',label:'Cred Access',desc:'Mimikatz, LSASS dump, Kerberoasting, keylogging'},
+  {n:8,icon:'🌐',label:'Discovery',desc:'Network scanning, AD enumeration, share discovery, permission mapping'},
+  {n:9,icon:'↔️',label:'Lateral Move',desc:'Pass-the-hash, RDP pivoting, SMB execution, WMI remote exec'},
+  {n:10,icon:'📦',label:'Collection',desc:'Staging data — archive, compress, copy to staging dir or share'},
+  {n:11,icon:'📡',label:'C2',desc:'Command & control — beaconing, tunneling, DNS/HTTPS covert channel'},
+  {n:12,icon:'📤',label:'Exfiltration',desc:'Data leaving the network — HTTPS, DNS tunneling, cloud upload'},
+];
+
+/* ══ ALERTS ══ */
+const ALERTS=[
+  {id:'a1',date:'Mar 01',sev:'LOW',src:'MAIL-GW',msg:'Spear phish delivered: "Q1_Strategic_Plan_CONFIDENTIAL.docx.lnk" to s.chen@corp-net.com',stage:'stage-init',cls:'warn',
+   note:'Day 1: Attacker delivered a .lnk (shortcut) file disguised as a Word doc. s.chen — Senior Finance Analyst — is the target. OSINT likely identified her as someone with access to financial data.'},
+  {id:'a2',date:'Mar 01',sev:'HIGH',src:'WS-CHEN',msg:'PowerShell encoded command executed via LNK file — AMSI bypass attempted',stage:'stage-exec',cls:'bad',
+   note:'LNK file triggered PowerShell with Base64-encoded payload. AMSI bypass via memory patching — attacker tried to disable AV scanning before running payload.'},
+  {id:'a3',date:'Mar 01',sev:'HIGH',src:'WS-CHEN',msg:'Meterpreter shell established — beacon to 194.165.16.72:443',stage:'stage-c2',cls:'bad',
+   note:'Meterpreter reverse shell connected to 194.165.16.72 port 443. Traffic blends with HTTPS — only distinguishable by beacon interval analysis (every 60 seconds exactly).'},
+  {id:'a4',date:'Mar 02',sev:'HIGH',src:'WS-CHEN',msg:'LSASS memory dumped via ProcDump — credentials harvested',stage:'stage-persist',cls:'bad',
+   note:'Attacker dumped LSASS using legitimate SysInternals ProcDump — a living-off-the-land technique. Domain credentials for s.chen and 2 cached admin accounts extracted.'},
+  {id:'a5',date:'Mar 02',sev:'HIGH',src:'WS-CHEN',msg:'Scheduled task created: "WindowsUpdateHelper" — persistence established',stage:'stage-persist',cls:'bad',
+   note:'Persistence via scheduled task named to blend with legitimate Windows tasks. Runs every 15 minutes. Also added registry Run key HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run.'},
+  {id:'a6',date:'Mar 03',sev:'MED',src:'DC-01',msg:'Pass-the-hash: Admin account authenticated from WS-CHEN — unusual source',stage:'stage-lat',cls:'warn',
+   note:'Using harvested NTLM hash, attacker authenticated to DC-01 as a domain admin without knowing the plaintext password. Classic pass-the-hash lateral movement.'},
+  {id:'a7',date:'Mar 04',sev:'HIGH',src:'DC-01',msg:'DCSync performed — full AD credential dump via replication protocol',stage:'stage-persist',cls:'bad',
+   note:'CRITICAL: Attacker used Mimikatz DCSync to request credential replication from DC-01 — dumped NTLM hashes for all 847 domain accounts including krbtgt. Can now create Golden Tickets.'},
+  {id:'a8',date:'Mar 05',sev:'MED',src:'FINANCE-SRV',msg:'Finance server accessed using domain admin credentials from 10.0.1.104',stage:'stage-lat',cls:'warn',
+   note:'Attacker moved to Finance Server using stolen domain admin credentials. Began exploring file structure — 847 directory listings recorded in 4 minutes.'},
+  {id:'a9',date:'Mar 06',sev:'LOW',src:'HR-SRV',msg:'HR server accessed — employee PII and compensation data directories browsed',stage:'stage-lat',cls:'warn',
+   note:'Attacker accessed HR server — browsed employee records, compensation data, and org chart. No large file transfers yet — reconnaissance of available data.'},
+  {id:'a10',date:'Mar 07',sev:'LOW',src:'WS-CHEN',msg:'Windows Event Log cleared on WS-CHEN — anti-forensics',stage:'stage-persist',cls:'bad',
+   note:'Attacker cleared Windows Security, System, and Application event logs on WS-CHEN. Attempting to destroy evidence of initial compromise. Fortunately SIEM had already ingested the logs.'},
+  {id:'a11',date:'Mar 09',sev:'HIGH',src:'FINANCE-SRV',msg:'7zip bulk archive: 4.2GB — Q1_financials, M&A_targets, executive_comp, IP_roadmap',stage:'stage-collect',cls:'bad',
+   note:'Data staging: Attacker archived 4.2GB of high-value files into password-protected .7z archives. File names confirm financial records, M&A intelligence, executive compensation, and R&D roadmap.'},
+  {id:'a12',date:'Mar 11',sev:'CRIT',src:'WS-CHEN',msg:'Abnormal HTTPS outbound: 4.3GB to storage.cloudsync-backup.net over 8 hours',stage:'stage-exfil',cls:'bad',
+   note:'CRITICAL: 4.3GB exfiltrated via HTTPS to storage.cloudsync-backup.net — an attacker-controlled domain mimicking a legitimate cloud service. Transfer spread over 8 hours to avoid bandwidth alerts.'},
+  {id:'a13',date:'Mar 12',sev:'HIGH',src:'MULTIPLE',msg:'DNS query spike: 2,847 queries to tunnel.cloudsync-backup.net — DNS tunneling',stage:'stage-exfil',cls:'bad',
+   note:'Secondary exfiltration channel via DNS tunneling — data encoded in DNS TXT queries to attacker-controlled subdomain. Slower but harder to detect without DNS traffic analysis.'},
+  {id:'a14',date:'Mar 14',sev:'CRIT',src:'SIEM',msg:'ALERT: Threat hunting query matched IOC feed — compromise confirmed, 14-day dwell time',stage:'stage-exfil',cls:'bad',
+   note:'Detection finally triggered via threat hunting — not automated alert. IOC match on 194.165.16.72 from a shared threat intel feed. Attacker had 14 days of undetected access. Data already exfiltrated.'},
+];
+
+/* ══ TOPOLOGY NODES ══ */
+const TOPO_NODES=[
+  {id:'ws-chen',icon:'💻',name:'WS-CHEN',ip:'10.0.1.104',badge:'PWNED',cls:'tn-pwned',bcls:'tb-pwned',
+   detail:'<strong style="color:var(--red);">Patient zero — fully compromised.</strong> Meterpreter shell active since Mar 1. Scheduled task + registry run key persistence. LSASS dump performed Mar 2. Event logs wiped Mar 7. Attacker\'s primary foothold for 14 days.'},
+  {id:'dc01',icon:'🖥️',name:'DC-01',ip:'10.0.1.1',badge:'ACCESSED',cls:'tn-accessed',bcls:'tb-access',
+   detail:'<strong style="color:var(--yellow);">Domain controller accessed via pass-the-hash Mar 3.</strong> DCSync performed Mar 4 — all 847 domain account hashes extracted including krbtgt. Attacker can forge Golden Tickets for persistent domain access even after password resets.'},
+  {id:'fin-srv',icon:'🗄️',name:'FINANCE-SRV',ip:'10.0.1.20',badge:'STAGED',cls:'tn-staged',bcls:'tb-staged',
+   detail:'<strong style="color:var(--purple);">Primary data staging server.</strong> Accessed Mar 5 via stolen domain admin credentials. 4.2GB of financial records, M&A data, executive compensation and R&D roadmap archived into encrypted .7z files Mar 9.'},
+  {id:'hr-srv',icon:'🗄️',name:'HR-SERVER',ip:'10.0.1.21',badge:'ACCESSED',cls:'tn-accessed',bcls:'tb-access',
+   detail:'<strong style="color:var(--yellow);">HR data accessed Mar 6.</strong> Employee PII, compensation records, and org chart browsed. No confirmed large-scale exfiltration from HR server — but org chart may have aided attacker\'s targeting decisions.'},
+  {id:'mail-gw',icon:'📬',name:'MAIL-GW',ip:'10.0.1.5',badge:'CLEAN',cls:'tn-clean',bcls:'tb-clean',
+   detail:'<strong style="color:var(--green);">Mail gateway — initial delivery vector only.</strong> Attacker used it to deliver the spear phish on Mar 1. No ongoing compromise of the gateway itself. Email filtering missed the .lnk attachment.'},
+  {id:'ws02',icon:'💻',name:'WS-02',ip:'10.0.1.102',badge:'CLEAN',cls:'tn-clean',bcls:'tb-clean',
+   detail:'<strong style="color:var(--green);">Unaffected workstation.</strong> No lateral movement detected. Employee had no access to Finance or HR servers. Not targeted.'},
+  {id:'c2',icon:'☁️',name:'C2 INFRA',ip:'194.165.16.72',badge:'EXTERNAL',cls:'tn-accessed',bcls:'tb-access',
+   detail:'<strong style="color:var(--yellow);">Attacker C2 server — 194.165.16.72.</strong> Hosted in bulletproof hosting provider. Domain: cloudsync-backup.net (typosquat of legitimate service). Used for Meterpreter beacon (HTTPS:443) and DNS tunneling exfiltration channel.'},
+  {id:'backup',icon:'💾',name:'BACKUP-SRV',ip:'10.0.1.250',badge:'CLEAN',cls:'tn-clean',bcls:'tb-clean',
+   detail:'<strong style="color:var(--green);">Backup server — not accessed.</strong> Attacker may not have discovered it, or prioritized financial data exfiltration over destroying backups. Contains restorable copies of all affected servers.'},
+];
+
+/* ══ PERSISTENCE OPTIONS ══ */
+const PERSIST_OPTS=[
+  {id:'p1',text:'Scheduled task "WindowsUpdateHelper" — runs every 15 minutes on WS-CHEN',correct:true},
+  {id:'p2',text:'Registry Run key: HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run',correct:true},
+  {id:'p3',text:'DCSync Golden Ticket capability — krbtgt hash allows forged Kerberos tickets indefinitely',correct:true},
+  {id:'p4',text:'Meterpreter reverse shell beacon to 194.165.16.72:443',correct:true},
+  {id:'p5',text:'WS-CHEN screen saver enabled by default',correct:false},
+  {id:'p6',text:'Windows Defender real-time protection active on WS-02',correct:false},
+];
+
+/* ══ TRAFFIC DATA ══ */
+const TRAFFIC=[
+  {date:'Mar 9',src:'FINANCE-SRV',dst:'WS-CHEN',proto:'SMB',vol:'4.2 GB',note:'Staged archive transferred to attacker foothold',cls:'bad-row'},
+  {date:'Mar 10',src:'WS-CHEN',dst:'194.165.16.72',proto:'HTTPS:443',vol:'847 KB',note:'C2 beacon — normal interval traffic',cls:'warn-row'},
+  {date:'Mar 11',src:'WS-CHEN',dst:'storage.cloudsync-backup.net',proto:'HTTPS:443',vol:'4.3 GB',note:'PRIMARY EXFIL — 8hr spread upload',cls:'bad-row'},
+  {date:'Mar 11',src:'WS-CHEN',dst:'8.8.8.8',proto:'DNS',vol:'Normal',note:'Normal DNS — baseline',cls:'ok-row'},
+  {date:'Mar 12',src:'MULTIPLE',dst:'tunnel.cloudsync-backup.net',proto:'DNS TXT',vol:'~180 MB',note:'DNS TUNNELING — secondary exfil channel',cls:'bad-row'},
+  {date:'Mar 13',src:'WS-CHEN',dst:'194.165.16.72',proto:'HTTPS:443',vol:'2.1 MB',note:'C2 confirmation beacon — exfil complete',cls:'warn-row'},
+];
+
+const FILES=[
+  {dt:'Mar 09 02:14',actor:'DOMAIN\\admin (stolen)',file:'\\\\FINANCE-SRV\\Q1_financials_FINAL.xlsx',action:'READ+COPY',flag:'bad'},
+  {dt:'Mar 09 02:17',actor:'DOMAIN\\admin (stolen)',file:'\\\\FINANCE-SRV\\MA_targets_2026_CONFIDENTIAL.pdf',action:'READ+COPY',flag:'bad'},
+  {dt:'Mar 09 02:19',actor:'DOMAIN\\admin (stolen)',file:'\\\\FINANCE-SRV\\Executive_Compensation_Board.xlsx',action:'READ+COPY',flag:'bad'},
+  {dt:'Mar 09 02:31',actor:'DOMAIN\\admin (stolen)',file:'\\\\FINANCE-SRV\\RD_Roadmap_2026-2028.pptx',action:'READ+COPY',flag:'bad'},
+  {dt:'Mar 09 02:44',actor:'DOMAIN\\admin (stolen)',file:'C:\\Staging\\exfil_20260309.7z (4.2GB archive)',action:'CREATE',flag:'bad'},
+  {dt:'Mar 09 08:01',actor:'s.chen (normal)',file:'\\\\FINANCE-SRV\\Q1_budget_tracking.xlsx',action:'READ',flag:'ok'},
+];
+
+/* ══ DATA CATEGORIES ══ */
+const DATA_CATS=[
+  {id:'d1',text:'Q1 financial records and budget data — 847 MB',correct:true},
+  {id:'d2',text:'M&A target list and acquisition strategy — CONFIDENTIAL — 1.1 GB',correct:true},
+  {id:'d3',text:'Executive compensation and board-level documents — 420 MB',correct:true},
+  {id:'d4',text:'R&D product roadmap 2026–2028 — 1.9 GB',correct:true},
+  {id:'d5',text:'Employee email archive — entire mail server contents',correct:false},
+  {id:'d6',text:'Source code repository — dev server contents',correct:false},
+];
+
+/* ══ THREAT ACTORS ══ */
+const ACTORS=[
+  {id:'ta1',icon:'🐉',name:'APT41 (BARIUM)',origin:'China — State-Sponsored',
+   desc:'Dual espionage + financial crime. Targets technology, healthcare, finance. Known for supply chain attacks, spear phishing with .lnk files, and long-term dwell periods.',
+   ttps:['Spear phish .lnk dropper','Pass-the-hash','DCSync / Golden Ticket','HTTPS C2 beaconing','DNS tunneling exfil','Financial data targeting','Long dwell time (avg 12–21 days)'],
+   match:true},
+  {id:'ta2',icon:'🐻',name:'APT29 (COZY BEAR)',origin:'Russia — SVR Intelligence',
+   desc:'Sophisticated espionage group targeting government, think tanks, and political organizations. Known for SUNBURST supply chain attack and extremely patient operations.',
+   ttps:['Supply chain compromise','SUNBURST-style implants','Government/political targets','WellMess malware','Cobalt Strike','Rare financial data targeting'],
+   match:false},
+  {id:'ta3',icon:'💰',name:'FIN7 (CARBANAK)',origin:'Eastern Europe — Financially Motivated',
+   desc:'Financially motivated group targeting retail, hospitality, finance. Uses Carbanak malware, POS system attacks, and direct bank transfer fraud.',
+   ttps:['POS malware deployment','Bank transfer fraud','Carbanak backdoor','Retail/hospitality targets','ATM jackpotting','Direct financial theft'],
+   match:false},
+  {id:'ta4',icon:'🦁',name:'Lazarus Group',origin:'North Korea — State-Sponsored',
+   desc:'North Korean APT targeting financial institutions for currency generation and crypto theft. Known for SWIFT banking attacks and cryptocurrency exchange heists.',
+   ttps:['SWIFT banking attacks','Crypto exchange targeting','WannaCry ransomware','Custom malware','Currency theft focus','Financial sector targeting'],
+   match:false},
+];
+
+/* ══ TIMER ══ */
+function startTimer(){
+  timerInt=setInterval(()=>{
+    timerVal--;
+    const el=document.getElementById('timer');
+    el.textContent=String(Math.floor(timerVal/60)).padStart(2,'0')+':'+String(timerVal%60).padStart(2,'0');
+    if(timerVal<=60)el.className='timer-display danger';
+    else if(timerVal<=120)el.className='timer-display warn';
+    if(timerVal<=0){clearInterval(timerInt);el.textContent='00:00';}
+  },1000);
+}
+function addScore(n){totalScore+=n;document.getElementById('score').textContent=totalScore;}
+
+/* ══ RENDER PART 1 ══ */
+function renderKC(){
+  document.getElementById('kc-matrix').innerHTML=KC_STAGES.map(s=>`
+    <div class="kc-stage" id="kcs-${s.n}" onclick="inspectStage(${s.n})">
+      <div class="kc-num">${String(s.n).padStart(2,'0')}</div>
+      <div class="kc-icon">${s.icon}</div>
+      <div class="kc-label">${s.label}</div>
+    </div>`).join('');
+  document.getElementById('p1-alerts').innerHTML=ALERTS.map(a=>`
+    <div class="alert-row" id="ar-${a.id}" onclick="inspectAlert('${a.id}')">
+      <span class="ar-date">${a.date}</span>
+      <span class="ar-sev sev-${a.sev.toLowerCase()}">${a.sev}</span>
+      <span class="ar-src">${a.src}</span>
+      <span class="ar-msg ${a.cls}">${a.msg}</span>
+      <span class="ar-stage ${a.stage}">${a.stage.replace('stage-','').toUpperCase()}</span>
+    </div>`).join('');
+  // Q1
+  document.getElementById('p1-q1').innerHTML=`
+    <div class="opt" id="q1a" onclick="p1Q1Sel('a')"><div class="opt-key">A</div><div class="opt-text"><strong>Zero-day exploit</strong> — attacker exploited an unpatched vulnerability in the public-facing web application</div></div>
+    <div class="opt" id="q1b" onclick="p1Q1Sel('b')"><div class="opt-key">B</div><div class="opt-text"><strong>Spear phishing with .lnk file</strong> — targeted email delivered a shortcut file disguised as a Word document to s.chen</div></div>
+    <div class="opt" id="q1c" onclick="p1Q1Sel('c')"><div class="opt-key">C</div><div class="opt-text"><strong>Supply chain compromise</strong> — malicious code injected into a third-party software update</div></div>
+    <div class="opt" id="q1d" onclick="p1Q1Sel('d')"><div class="opt-key">D</div><div class="opt-text"><strong>Valid account abuse</strong> — attacker used previously purchased credentials from the dark web to log in directly</div></div>`;
+  // Q2
+  document.getElementById('p1-q2').innerHTML=`
+    <div class="opt" id="q2a" onclick="p1Q2Sel('a')"><div class="opt-key">A</div><div class="opt-text">3 days — from March 1 (initial access) to March 4 (DCSync)</div></div>
+    <div class="opt" id="q2b" onclick="p1Q2Sel('b')"><div class="opt-key">B</div><div class="opt-text">7 days — from March 1 (initial access) to March 7 (log wipe)</div></div>
+    <div class="opt" id="q2c" onclick="p1Q2Sel('c')"><div class="opt-key">C</div><div class="opt-text">14 days — from March 1 (initial access) to March 14 (SIEM IOC match / threat hunt detection)</div></div>
+    <div class="opt" id="q2d" onclick="p1Q2Sel('d')"><div class="opt-key">D</div><div class="opt-text">11 days — from March 1 (initial access) to March 12 (DNS tunneling alert)</div></div>`;
+}
+function inspectStage(n){
+  document.querySelectorAll('.kc-stage').forEach(s=>s.classList.remove('kc-active'));
+  document.getElementById('kcs-'+n).classList.add('kc-active');
+  const s=KC_STAGES.find(x=>x.n===n);
+  document.getElementById('p1-inspector').innerHTML=`<strong style="color:var(--accent2);">Stage ${String(n).padStart(2,'0')}: ${s.icon} ${s.label}</strong> — ${s.desc}`;
+  document.getElementById('p1-inspector').style.borderColor='var(--accent2)';
+}
+function inspectAlert(id){
+  document.querySelectorAll('.alert-row').forEach(r=>r.classList.remove('sel-alert'));
+  document.getElementById('ar-'+id).classList.add('sel-alert');
+  const a=ALERTS.find(x=>x.id===id);
+  const c={ok:'var(--green)',warn:'var(--yellow)',bad:'var(--red)'}[a.cls];
+  document.getElementById('p1-inspector').innerHTML=`<span style="color:${c};font-weight:700;">${a.date} — ${a.sev}</span> &nbsp;|&nbsp; ${a.src} &nbsp;|&nbsp; ${a.note}`;
+  document.getElementById('p1-inspector').style.borderColor=c;
+}
+function p1Q1Sel(v){p1Q1=v;['a','b','c','d'].forEach(k=>document.getElementById('q1'+k).classList.remove('selected'));document.getElementById('q1'+v).classList.add('selected');}
+function p1Q2Sel(v){p1Q2=v;['a','b','c','d'].forEach(k=>document.getElementById('q2'+k).classList.remove('selected'));document.getElementById('q2'+v).classList.add('selected');}
+function p1Submit(){
+  if(!p1Q1||!p1Q2){alert('Answer both questions.');return;}
+  if(partDone[1])return;
+  const correct=p1Q1==='b'&&p1Q2==='c';
+  partDone[1]=true;
+  document.getElementById('q1b').classList.add('correct');document.getElementById('q2c').classList.add('correct');
+  if(p1Q1!=='b')document.getElementById('q1'+p1Q1).classList.add('wrong');
+  if(p1Q2!=='c')document.getElementById('q2'+p1Q2).classList.add('wrong');
+  if(correct){
+    addScore(hintUsed[1]?75:100);
+    document.getElementById('p1-result').innerHTML=`<div class="result result-ok"><div class="result-title">✓ Kill chain mapped correctly</div><div class="result-body">Initial access via <strong>spear phishing .lnk file</strong> to s.chen on March 1. The attacker maintained undetected presence for <strong>14 days</strong> — only discovered via threat hunting on March 14 when an IOC feed match was found. This is a textbook APT dwell time, enabled by HTTPS C2 blending with normal traffic, log wiping on March 7, and slow deliberate movement.</div></div>`;
+    document.getElementById('p1-next').classList.add('show');
+  } else {
+    partDone[1]=false;p1Q1=null;p1Q2=null;
+    document.getElementById('p1-result').innerHTML=`<div class="result result-fail"><div class="result-title">✗ Incorrect</div><div class="result-body">Check the first alert carefully — what file type was delivered and to whom? For dwell time, count from the first alert (initial access) to the detection alert. Reset and try again.</div></div>`;
+    setTimeout(()=>['a','b','c','d'].forEach(k=>{document.getElementById('q1'+k).classList.remove('selected','correct','wrong');document.getElementById('q2'+k).classList.remove('selected','correct','wrong');}),1200);
+  }
+}
+
+/* ══ RENDER PART 2 ══ */
+function renderTopo(){
+  document.getElementById('p2-topo').innerHTML=TOPO_NODES.map(n=>`
+    <div class="topo-node ${n.cls}" id="tn-${n.id}" onclick="inspectNode('${n.id}')">
+      <div class="tn-icon">${n.icon}</div>
+      <div class="tn-name">${n.name}</div>
+      <div class="tn-ip">${n.ip}</div>
+      <div class="tn-badge ${n.bcls}">${n.badge}</div>
+    </div>`).join('');
+  document.getElementById('p2-q1').innerHTML=`
+    <div class="opt" id="p2q1a" onclick="p2Q1Sel('a')"><div class="opt-key">A</div><div class="opt-text"><strong>Raw TCP on port 4444</strong> — plaintext reverse shell using the default Metasploit port</div></div>
+    <div class="opt" id="p2q1b" onclick="p2Q1Sel('b')"><div class="opt-key">B</div><div class="opt-text"><strong>HTTPS beaconing on port 443</strong> — C2 traffic encrypted and blended with legitimate HTTPS, with regular 60-second intervals mimicking keep-alive traffic</div></div>
+    <div class="opt" id="p2q1c" onclick="p2Q1Sel('c')"><div class="opt-key">C</div><div class="opt-text"><strong>ICMP tunneling</strong> — data encoded inside ICMP ping packets to bypass firewall rules</div></div>
+    <div class="opt" id="p2q1d" onclick="p2Q1Sel('d')"><div class="opt-key">D</div><div class="opt-text"><strong>IRC botnet channel</strong> — attacker issued commands via a private IRC channel the malware monitored</div></div>`;
+  document.getElementById('p2-q2').innerHTML=PERSIST_OPTS.map(p=>`
+    <div class="check-item" id="pi-${p.id}" onclick="p2TogglePersist('${p.id}')">
+      <div class="check-box" id="pb-${p.id}"></div>
+      <div class="check-text">${p.text}</div>
+    </div>`).join('');
+}
+function inspectNode(id){
+  document.querySelectorAll('.topo-node').forEach(n=>n.classList.remove('tn-sel'));
+  document.getElementById('tn-'+id).classList.add('tn-sel');
+  const n=TOPO_NODES.find(x=>x.id===id),d=document.getElementById('p2-topo-detail');
+  d.style.display='block';
+  d.innerHTML=`<div style="font-size:11px;color:var(--text3);font-family:var(--font);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;">${n.name} — ${n.ip}</div><div>${n.detail}</div>`;
+}
+function p2Q1Sel(v){p2Q1=v;['a','b','c','d'].forEach(k=>document.getElementById('p2q1'+k).classList.remove('selected'));document.getElementById('p2q1'+v).classList.add('selected');}
+function p2TogglePersist(id){
+  if(partDone[2])return;
+  if(p2Q2Checked.has(id)){p2Q2Checked.delete(id);document.getElementById('pi-'+id).classList.remove('checked');document.getElementById('pb-'+id).textContent='';}
+  else{p2Q2Checked.add(id);document.getElementById('pi-'+id).classList.add('checked');document.getElementById('pb-'+id).textContent='✓';}
+}
+function p2Submit(){
+  if(!p2Q1){alert('Answer Q1 first.');return;}
+  if(p2Q2Checked.size===0){alert('Select persistence mechanisms.');return;}
+  if(partDone[2])return;
+  const cIds=PERSIST_OPTS.filter(p=>p.correct).map(p=>p.id);
+  const wIds=PERSIST_OPTS.filter(p=>!p.correct).map(p=>p.id);
+  const q2ok=cIds.every(id=>p2Q2Checked.has(id))&&wIds.every(id=>!p2Q2Checked.has(id));
+  const correct=p2Q1==='b'&&q2ok;
+  partDone[2]=true;
+  document.getElementById('p2q1b').classList.add('correct');
+  if(p2Q1!=='b')document.getElementById('p2q1'+p2Q1).classList.add('wrong');
+  PERSIST_OPTS.forEach(p=>{
+    const pi=document.getElementById('pi-'+p.id),pb=document.getElementById('pb-'+p.id);
+    if(p.correct&&p2Q2Checked.has(p.id))pi.classList.add('checked');
+    else if(!p.correct&&p2Q2Checked.has(p.id)){pi.classList.remove('checked');pi.classList.add('wrong-check');pb.textContent='✗';}
+    else if(p.correct&&!p2Q2Checked.has(p.id))pi.classList.add('wrong-check');
+  });
+  if(correct){
+    addScore(hintUsed[2]?75:100);
+    document.getElementById('p2-result').innerHTML=`<div class="result result-ok"><div class="result-title">✓ C2 and persistence correctly identified</div><div class="result-body"><strong>HTTPS port 443 beaconing</strong> made C2 invisible — it looked like normal web traffic. Combined 4 persistence mechanisms: scheduled task, registry run key, Meterpreter shell, and DCSync Golden Ticket capability mean the attacker can return even after password resets — the krbtgt hash must be reset twice to fully evict them.</div></div>`;
+    document.getElementById('p2-next').classList.add('show');
+  } else {
+    partDone[2]=false;p2Q1=null;p2Q2Checked.clear();
+    document.getElementById('p2-result').innerHTML=`<div class="result result-fail"><div class="result-title">✗ Incorrect</div><div class="result-body">Look at Alert #3 for the C2 technique. For persistence — all four mechanisms are confirmed in the alerts. The screen saver and Defender status are normal system states, not attacker-installed persistence. Reset and try again.</div></div>`;
+    setTimeout(()=>{['a','b','c','d'].forEach(k=>document.getElementById('p2q1'+k).classList.remove('selected','correct','wrong'));PERSIST_OPTS.forEach(p=>{document.getElementById('pi-'+p.id).classList.remove('checked','wrong-check');document.getElementById('pb-'+p.id).textContent='';});},1300);
+  }
+}
+
+/* ══ RENDER PART 3 ══ */
+function renderExfil(){
+  document.getElementById('p3-traffic').innerHTML=TRAFFIC.map(r=>`
+    <tr class="${r.cls}"><td>${r.date}</td><td style="font-family:var(--font);">${r.src}</td><td style="font-family:var(--font);">${r.dst}</td><td>${r.proto}</td><td style="font-weight:700;">${r.vol}</td><td>${r.note}</td></tr>`).join('');
+  document.getElementById('p3-files').innerHTML=FILES.map(r=>`
+    <tr class="${r.flag==='bad'?'bad-row':'ok-row'}"><td>${r.dt}</td><td style="font-family:var(--font);">${r.actor}</td><td style="font-family:var(--font);font-size:11px;">${r.file}</td><td>${r.action}</td><td>${r.flag==='bad'?'<span style="color:var(--red);font-weight:700;">⚠ SUSPICIOUS</span>':'<span style="color:var(--green);">✓ NORMAL</span>'}</td></tr>`).join('');
+  document.getElementById('p3-q1').innerHTML=`
+    <div class="opt" id="p3q1a" onclick="p3Q1Sel('a')"><div class="opt-key">A</div><div class="opt-text"><strong>FTP to external server</strong> — plaintext file transfer protocol to an attacker-controlled FTP server</div></div>
+    <div class="opt" id="p3q1b" onclick="p3Q1Sel('b')"><div class="opt-key">B</div><div class="opt-text"><strong>HTTPS upload to attacker-controlled domain</strong> — 4.3GB uploaded to storage.cloudsync-backup.net over 8 hours to blend with cloud backup traffic</div></div>
+    <div class="opt" id="p3q1c" onclick="p3Q1Sel('c')"><div class="opt-key">C</div><div class="opt-text"><strong>Email exfiltration</strong> — data attached to outbound emails sent to external addresses</div></div>
+    <div class="opt" id="p3q1d" onclick="p3Q1Sel('d')"><div class="opt-key">D</div><div class="opt-text"><strong>Physical USB drive</strong> — attacker was physically present and copied data to a USB device</div></div>`;
+  document.getElementById('p3-q2').innerHTML=DATA_CATS.map(d=>`
+    <div class="check-item" id="dc-${d.id}" onclick="p3ToggleCat('${d.id}')">
+      <div class="check-box" id="dcb-${d.id}"></div>
+      <div class="check-text">${d.text}</div>
+    </div>`).join('');
+}
+function p3Q1Sel(v){p3Q1=v;['a','b','c','d'].forEach(k=>document.getElementById('p3q1'+k).classList.remove('selected'));document.getElementById('p3q1'+v).classList.add('selected');}
+function p3ToggleCat(id){
+  if(partDone[3])return;
+  if(p3Q2Checked.has(id)){p3Q2Checked.delete(id);document.getElementById('dc-'+id).classList.remove('checked');document.getElementById('dcb-'+id).textContent='';}
+  else{p3Q2Checked.add(id);document.getElementById('dc-'+id).classList.add('checked');document.getElementById('dcb-'+id).textContent='✓';}
+}
+function p3Submit(){
+  if(!p3Q1){alert('Select the exfiltration channel.');return;}
+  if(p3Q2Checked.size===0){alert('Select data categories.');return;}
+  if(partDone[3])return;
+  const cIds=DATA_CATS.filter(d=>d.correct).map(d=>d.id);
+  const wIds=DATA_CATS.filter(d=>!d.correct).map(d=>d.id);
+  const q2ok=cIds.every(id=>p3Q2Checked.has(id))&&wIds.every(id=>!p3Q2Checked.has(id));
+  const correct=p3Q1==='b'&&q2ok;
+  partDone[3]=true;
+  document.getElementById('p3q1b').classList.add('correct');
+  if(p3Q1!=='b')document.getElementById('p3q1'+p3Q1).classList.add('wrong');
+  DATA_CATS.forEach(d=>{
+    const dc=document.getElementById('dc-'+d.id),dcb=document.getElementById('dcb-'+d.id);
+    if(d.correct&&p3Q2Checked.has(d.id))dc.classList.add('checked');
+    else if(!d.correct&&p3Q2Checked.has(d.id)){dc.classList.remove('checked');dc.classList.add('wrong-check');dcb.textContent='✗';}
+    else if(d.correct&&!p3Q2Checked.has(d.id))dc.classList.add('wrong-check');
+  });
+  if(correct){
+    addScore(hintUsed[3]?75:100);
+    document.getElementById('p3-result').innerHTML=`<div class="result result-ok"><div class="result-title">✓ Exfiltration scope confirmed — 4.3 GB over 8 hours</div><div class="result-body">Primary exfil: <strong>HTTPS to storage.cloudsync-backup.net</strong> — 4.3GB spread over 8 hours to avoid bandwidth thresholds. Secondary: DNS tunneling (~180MB). Data stolen: Q1 financials, M&A targets (most damaging — acquisition strategy exposed to competitor), executive comp, and R&D roadmap. Email and source code are NOT confirmed exfiltrated — do not over-scope your breach notification.</div></div>`;
+    document.getElementById('p3-next').classList.add('show');
+  } else {
+    partDone[3]=false;p3Q1=null;p3Q2Checked.clear();
+    document.getElementById('p3-result').innerHTML=`<div class="result result-fail"><div class="result-title">✗ Incorrect</div><div class="result-body">Check the traffic table — what was the largest single outbound transfer and where did it go? For data categories, only include files confirmed in the staging log. Email archive and source code are not in the evidence. Reset and try again.</div></div>`;
+    setTimeout(()=>{['a','b','c','d'].forEach(k=>document.getElementById('p3q1'+k).classList.remove('selected','correct','wrong'));DATA_CATS.forEach(d=>{document.getElementById('dc-'+d.id).classList.remove('checked','wrong-check');document.getElementById('dcb-'+d.id).textContent='';});},1300);
+  }
+}
+
+/* ══ RENDER PART 4 ══ */
+const ALL_TTPS=[
+  {t:'Spear phish .lnk dropper',match:true},{t:'HTTPS C2 beaconing',match:true},{t:'Pass-the-hash',match:true},
+  {t:'DCSync / Golden Ticket',match:true},{t:'LSASS dump (ProcDump)',match:true},{t:'DNS tunneling exfil',match:true},
+  {t:'Financial data targeting',match:true},{t:'14-day dwell time',match:true},{t:'Log wiping anti-forensics',match:true},
+  {t:'Bulletproof hosting C2',match:true},{t:'Meterpreter payload',match:true},{t:'Domain admin privilege',match:true},
+];
+function renderAttribution(){
+  document.getElementById('p4-ttps').innerHTML=ALL_TTPS.map(t=>`<span class="ttp-tag ${t.match?'ttp-match':''}">${t.t}</span>`).join('');
+  document.getElementById('p4-actors').innerHTML=ACTORS.map(a=>`
+    <div class="actor-card" id="ac-${a.id}" onclick="p4Select('${a.id}')">
+      <div class="ac-header">
+        <div class="ac-icon">${a.icon}</div>
+        <div><div class="ac-name">${a.name}</div><div class="ac-origin">${a.origin}</div></div>
+      </div>
+      <div class="ac-body">${a.desc}</div>
+      <div class="ac-ttp">${a.ttps.map(t=>`<span class="ttp-tag">${t}</span>`).join('')}</div>
+    </div>`).join('');
+}
+function p4Select(id){
+  p4Choice=id;
+  ACTORS.forEach(a=>document.getElementById('ac-'+a.id).classList.remove('selected'));
+  document.getElementById('ac-'+id).classList.add('selected');
+  document.getElementById('p4-sel').textContent='Selected: '+ACTORS.find(x=>x.id===id).name;
+}
+function p4Submit(){
+  if(!p4Choice){alert('Select a threat actor.');return;}
+  if(partDone[4])return;
+  const correct=p4Choice==='ta1';
+  partDone[4]=true;
+  ACTORS.forEach(a=>{
+    const el=document.getElementById('ac-'+a.id);
+    if(a.match)el.classList.add('correct');
+    else if(a.id===p4Choice&&!correct)el.classList.add('wrong');
+  });
+  if(correct){
+    addScore(hintUsed[4]?75:100);
+    document.getElementById('p4-result').innerHTML=`<div class="result result-ok"><div class="result-title">✓ Attribution confirmed — APT41 (BARIUM)</div><div class="result-body">APT41 is the strongest match: spear phishing with .lnk droppers, pass-the-hash + DCSync for credential escalation, HTTPS C2 beaconing, DNS tunneling exfiltration, financial and M&A data targeting, and long dwell times of 12–21 days are all documented APT41 TTPs. Note: attribution in the real world is probabilistic — you'd report "high confidence" not certainty.</div></div>`;
+    document.getElementById('p4-next').classList.add('show');
+  } else {
+    partDone[4]=false;p4Choice=null;
+    document.getElementById('p4-result').innerHTML=`<div class="result result-fail"><div class="result-title">✗ Incorrect attribution</div><div class="result-body">Compare the TTP tags carefully. Which actor's known techniques most overlap with the green-highlighted TTPs from this incident? Look at targets, tools, and operational patterns. Reset and try again.</div></div>`;
+    setTimeout(()=>ACTORS.forEach(a=>document.getElementById('ac-'+a.id).classList.remove('selected','correct','wrong')),1300);
+  }
+}
+
+/* ══ PART 5 ══ */
+function p5Submit(){
+  if(partDone[5])return;
+  const report=document.getElementById('p5-report').value.trim();
+  const lines=report.split('\n').filter(l=>l.trim().length>0);
+  if(lines.length<6){document.getElementById('p5-result').innerHTML=`<div class="result result-fail"><div class="result-title">✗ Too brief</div><div class="result-body">All 9 sections required. Use the template above — each section is scored independently.</div></div>`;return;}
+  let pts=0,breakdown=[];
+  const checks=[
+    {rx:/APT41|BARIUM|apt41/i,pts:40,label:'Threat actor identified'},
+    {rx:/spear.?phish|lnk|s\.chen|march.?1/i,pts:40,label:'Initial access documented'},
+    {rx:/194\.165\.16\.72|cloudsync-backup|dns.tunnel/i,pts:40,label:'C2 / IOCs included'},
+    {rx:/4\.2.?gb|4\.3.?gb|financial|M.A|roadmap|executive/i,pts:40,label:'Exfiltrated data scoped'},
+    {rx:/isolat|contain|reset.*krbtgt|krbtgt.*reset|edr|mfa/i,pts:40,label:'Containment/hardening included'},
+  ];
+  checks.forEach(c=>{if(c.rx.test(report)){pts+=c.pts;breakdown.push(`✓ ${c.label}`);}else{breakdown.push(`✗ ${c.label}`);}});
+  partDone[5]=true;
+  if(pts>=120){
+    addScore(hintUsed[5]?pts-25:pts);
+    document.getElementById('p5-result').innerHTML=`<div class="result result-ok"><div class="result-title">✓ Intelligence report accepted — ${pts}/200 points</div><div class="result-body">${breakdown.join('<br>')}<br><br>In a real organization this report would go to your CISO, legal team for breach notification assessment, and threat intel sharing platforms. The M&A data exposure may trigger regulatory obligations depending on your jurisdiction.</div></div>`;
+    document.getElementById('p5-next').classList.add('show');
+  } else {
+    partDone[5]=false;
+    document.getElementById('p5-result').innerHTML=`<div class="result result-fail"><div class="result-title">✗ Incomplete — ${pts}/200 &nbsp;·&nbsp; ${breakdown.filter(b=>b.startsWith('✗')).length} sections missing</div><div class="result-body">${breakdown.join('<br>')}</div></div>`;
+  }
+}
+
+/* ══ HINTS ══ */
+const HINTS={
+  1:'Check Alert #1 — what file extension was used and who received it? For dwell time, find the first alert (initial access) and the last alert (detection) and count the days between them.',
+  2:'Look at Alert #3 for the C2 technique — what port and protocol? For persistence, Alerts #5, #7, and #3 each describe a mechanism. The screen saver and Defender status are normal system states.',
+  3:'The primary exfil is in the traffic table — look for the largest volume transfer and its destination domain. For data categories, only include files explicitly listed in the staging log. Do not assume email or source code were taken.',
+  4:'Compare the green TTP tags to each actor\'s listed techniques. Which actor specifically uses .lnk droppers, DCSync, HTTPS C2, DNS tunneling, and targets financial/M&A data with long dwell times?',
+  5:'Required: APT41 as threat actor, spear phish .lnk to s.chen on Mar 1 as initial access, 194.165.16.72 and cloudsync-backup.net as C2/exfil infrastructure, 4.3GB financial+M&A+HR+R&D data, and krbtgt double-reset as critical containment step.',
+};
+function showHint(p){if(hintUsed[p]||partDone[p])return;hintUsed[p]=true;document.getElementById('p'+p+'-hint').innerHTML=`<div class="hint-box"><strong style="color:var(--yellow);">HINT:</strong> ${HINTS[p]}</div>`;}
+
+/* ══ NAV ══ */
+function tryNav(n){if(n===1||partDone[n-1])goTo(n);}
+function goTo(n){
+  document.querySelectorAll('.tab-content').forEach(el=>el.classList.remove('active'));
+  document.getElementById('part-'+n).classList.add('active');
+  currentPart=n;document.getElementById('part-hud').textContent=n+'/5';
+  clearInterval(timerInt);timerVal=300+(n-1)*60;
+  document.getElementById('timer').className='timer-display';
+  startTimer();updateProgress();window.scrollTo({top:0,behavior:'smooth'});
+}
+function updateProgress(){
+  for(let i=1;i<=5;i++){
+    const d=document.getElementById('dot-'+i),nm=document.getElementById('pname-'+i);
+    d.classList.remove('active','done','locked');nm.classList.remove('active','done');
+    if(partDone[i]){d.classList.add('done');d.textContent='';nm.classList.add('done');}
+    else if(i===currentPart){d.classList.add('active');d.textContent=i;nm.classList.add('active');}
+    else if(i<currentPart||partDone[i-1])d.textContent=i;
+    else{d.classList.add('locked');d.textContent=i;}
+    if(i<5)document.getElementById('line-'+i).classList.toggle('done',partDone[i]);
+  }
+}
+
+/* ══ COMPLETE ══ */
+function showComplete(){
+  document.querySelectorAll('.tab-content').forEach(el=>el.classList.remove('active'));
+  clearInterval(timerInt);
+  document.getElementById('complete-screen').classList.add('show');
+  document.getElementById('final-score').textContent=totalScore;
+  document.getElementById('stat-score').textContent=totalScore;
+  const badges=[];
+  if(totalScore>=500)badges.push({icon:'🎯',label:'Accuracy',name:'Sharpshooter',gold:false});
+  if(!Object.values(hintUsed).some(v=>v))badges.push({icon:'🧠',label:'No hints used',name:'Unaided',gold:false});
+  if(Object.values(partDone).every(v=>v))badges.push({icon:'🏅',label:'All parts done',name:'Full Clear',gold:false});
+  badges.push({icon:'🕵️',label:'Module 5',name:'APT Hunter',gold:false});
+  badges.push({icon:'🏆',label:'Series Complete',name:'Cyber Analyst',gold:true});
+  document.getElementById('badges-row').innerHTML=badges.map(b=>`
+    <div class="earn-badge ${b.gold?'gold':''}">
+      <div class="earn-icon">${b.icon}</div>
+      <div class="earn-label">${b.label}</div>
+      <div class="earn-name">${b.name}</div>
+    </div>`).join('');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+renderKC();renderTopo();renderExfil();renderAttribution();startTimer();updateProgress();
+</script>
+</body>
+</html>
